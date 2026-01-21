@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GBS Market 2026 - Manual Mode</title>
+    <style>
+        :root { --primary: #2c3e50; --accent: #3498db; --success: #27ae60; --danger: #e74c3c; --bg: #ecf0f1; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; margin: 0; background: var(--bg); overflow-x: hidden; }
+        
+        /* ЭКРАН ВЫБОРА РЕЖИМА */
+        #setup-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: var(--primary); color: white; }
+        .setup-btn { width: 280px; padding: 25px; margin: 15px; border: none; border-radius: 12px; font-size: 18px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn-pc { background: white; color: var(--primary); }
+        .btn-mob { background: var(--accent); color: white; }
+
+        /* ОБЩИЕ СТИЛИ ЭКРАНОВ */
+        .screen { display: none; min-height: 100vh; box-sizing: border-box; }
+        .active { display: block; }
+        .nav-btn { padding: 10px 20px; cursor: pointer; background: #95a5a6; color: white; border: none; border-radius: 4px; }
+
+        /* --- МОБИЛЬНЫЙ ДИЗАЙН --- */
+        .mobile-container { max-width: 450px; margin: auto; padding: 20px; background: white; min-height: 100vh; }
+        .mob-input { width: 100%; padding: 15px; font-size: 18px; border: 2px solid var(--accent); border-radius: 8px; margin: 10px 0; box-sizing: border-box; }
+        .mob-receipt { background: #f9f9f9; border: 1px dashed #ccc; height: 250px; overflow-y: auto; padding: 10px; margin: 15px 0; font-family: monospace; }
+        .mob-total { font-size: 32px; font-weight: bold; text-align: right; color: var(--danger); margin: 15px 0; }
+        .mob-pay-btn { width: 100%; padding: 20px; margin: 5px 0; border: none; border-radius: 10px; font-size: 18px; font-weight: bold; color: white; }
+
+        /* --- ПК ДИЗАЙН (GBS Market Style) --- */
+        .pc-wrapper { display: grid; grid-template-columns: 1fr 350px; grid-template-rows: 60px 1fr 100px; height: 100vh; background: #fff; }
+        .pc-header { grid-column: 1 / 3; background: var(--primary); color: white; display: flex; align-items: center; padding: 0 20px; justify-content: space-between; }
+        .pc-main { grid-column: 1 / 2; padding: 20px; overflow-y: auto; border-right: 2px solid #ddd; }
+        .pc-sidebar { grid-column: 2 / 3; padding: 20px; background: #f8f9fa; display: flex; flex-direction: column; }
+        .pc-table { width: 100%; border-collapse: collapse; }
+        .pc-table th { background: #eee; padding: 12px; text-align: left; border-bottom: 2px solid #ddd; }
+        .pc-table td { padding: 12px; border-bottom: 1px solid #eee; }
+        .pc-footer { grid-column: 1 / 3; background: #dfe4ea; display: flex; align-items: center; padding: 0 20px; gap: 20px; }
+        
+        .pc-input { width: 100%; padding: 15px; font-size: 20px; border: 2px solid var(--primary); margin-bottom: 20px; }
+        .pc-total-big { font-size: 48px; font-weight: bold; color: var(--danger); text-align: right; margin-top: auto; }
+        .pc-hotkeys { font-size: 14px; color: #666; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <!-- ЭКРАН ВЫБОРА -->
+    <div id="setup-screen" class="active">
+        <h1>GBS Market 2026</h1>
+        <p>Выберите режим работы:</p>
+        <button class="setup-btn btn-pc" onclick="startApp('pc')">💻 ПК РАСПОЛОЖЕНИЕ</button>
+        <button class="setup-btn btn-mob" onclick="startApp('mob')">📱 МОБИЛЬНОЕ РАСПОЛОЖЕНИЕ</button>
+    </div>
+
+    <!-- МОБИЛЬНАЯ КАССА -->
+    <div id="scr-mob-cash" class="screen">
+        <div class="mobile-container">
+            <button class="nav-btn" onclick="location.reload()">⬅ Выход</button>
+            <h2 style="text-align:center">Касса (Mobile)</h2>
+            <input type="text" id="mob-code-in" class="mob-input" placeholder="Введите код товара..." maxlength="13">
+            <div id="mob-msg" style="text-align:center; font-size:12px; height:15px"></div>
+            <div class="mob-receipt" id="mob-receipt">Чек пуст</div>
+            <div class="mob-total" id="mob-total">0.00 ₽</div>
+            <button class="mob-pay-btn" style="background:var(--accent)" onclick="pay('card')">ОПЛАТА КАРТОЙ</button>
+            <button class="mob-pay-btn" style="background:var(--success)" onclick="pay('cash')">ОПЛАТА НАЛИЧНЫМИ</button>
+        </div>
+    </div>
+
+    <!-- ПК КАССА -->
+    <div id="scr-pc-cash" class="screen">
+        <div class="pc-wrapper">
+            <div class="pc-header">
+                <span style="font-weight:bold; font-size:20px;">GBS Market v.2026</span>
+                <button class="nav-btn" onclick="location.reload()">Закрыть смену</button>
+            </div>
+            
+            <div class="pc-main">
+                <table class="pc-table">
+                    <thead>
+                        <tr><th>Наименование</th><th>Код</th><th>Цена</th><th>Кол-во</th><th>Сумма</th></tr>
+                    </thead>
+                    <tbody id="pc-table-body">
+                        <!-- Товары будут тут -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="pc-sidebar">
+                <label>ПОИСК ПО КОДУ:</label>
+                <input type="text" id="pc-code-in" class="pc-input" placeholder="0000000000000" maxlength="13">
+                
+                <div class="pc-total-big" id="pc-total">0.00</div>
+                <div style="text-align:right">ИТОГО К ОПЛАТЕ (₽)</div>
+                
+                <div class="pc-hotkeys">
+                    <hr>
+                    <b>F4</b> - Оплата наличными<br>
+                    <b>F5</b> - Оплата картой
+                </div>
+            </div>
+
+            <div class="pc-footer">
+                <div id="pc-status">Касса готова к работе. Введите код товара.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ДЛЯ ТЕСТА: Добавим пару товаров в базу
+        let db = {
+            "1111111111111": { name: "Хлеб Бородинский", price: 45.00 },
+            "2222222222222": { name: "Молоко 3.2%", price: 89.90 },
+            "3333333333333": { name: "Кока-Кола 0.5л", price: 110.00 }
+        };
+
+        let cart = [];
+        let currentMode = '';
+
+        function startApp(mode) {
+            currentMode = mode;
+            document.getElementById('setup-screen').classList.remove('active');
+            if(mode === 'mob') {
+                document.getElementById('scr-mob-cash').classList.add('active');
+                document.getElementById('mob-code-in').focus();
+            } else {
+                document.getElementById('scr-pc-cash').classList.add('active');
+                document.getElementById('pc-code-in').focus();
+            }
+        }
+
+        // Логика ввода (Общая для обоих режимов)
+        document.querySelectorAll('input').forEach(inp => {
+            inp.addEventListener('input', function() {
+                if (this.value.length === 13) {
+                    const code = this.value;
+                    if (db[code]) {
+                        cart.push(db[code]);
+                        this.value = '';
+                        updateUI();
+                    } else {
+                        alert("Товар с кодом " + code + " не найден в базе!");
+                        this.value = '';
+                    }
+                }
+            });
+        });
+
+        function updateUI() {
+            let total = cart.reduce((s, i) => s + i.price, 0);
+
+            if (currentMode === 'mob') {
+                const list = document.getElementById('mob-receipt');
+                list.innerHTML = cart.map(i => `<div>${i.name} ... ${i.price.toFixed(2)}₽</div>`).join('');
+                document.getElementById('mob-total').innerText = total.toFixed(2) + " ₽";
+            } else {
+                const tbody = document.getElementById('pc-table-body');
+                tbody.innerHTML = cart.map(i => `
+                    <tr>
+                        <td>${i.name}</td>
+                        <td>---</td>
+                        <td>${i.price.toFixed(2)}</td>
+                        <td>1</td>
+                        <td>${i.price.toFixed(2)}</td>
+                    </tr>
+                `).join('');
+                document.getElementById('pc-total').innerText = total.toFixed(2);
+                document.getElementById('pc-status').innerText = "Последний товар: " + (cart[cart.length-1]?.name || "");
+            }
+        }
+
+        // ФУНКЦИЯ ОПЛАТЫ
+        function pay(method) {
+            if (cart.length === 0) return;
+            let total = cart.reduce((s, i) => s + i.price, 0);
+
+            if (method === 'card') {
+                alert("ПРОДОЛЖИТЕ НА ТЕРМИНАЛЕ\nСумма: " + total.toFixed(2) + " ₽");
+                resetCart();
+            } else {
+                let cash = prompt("К оплате: " + total.toFixed(2) + " ₽\nВведите сумму наличных:");
+                if (cash !== null) {
+                    let val = parseFloat(cash);
+                    if (val >= total) {
+                        alert("КАССА ОТКРЫТА\nСдача: " + (val - total).toFixed(2) + " ₽");
+                        resetCart();
+                    } else {
+                        alert("Недостаточно средств!");
+                    }
+                }
+            }
+        }
+
+        function resetCart() {
+            cart = [];
+            updateUI();
+            const activeInput = document.querySelector('.active input');
+            if(activeInput) activeInput.focus();
+        }
+
+        // ОБРАБОТКА ГОРЯЧИХ КЛАВИШ (ТОЛЬКО ДЛЯ ПК)
+        window.addEventListener('keydown', function(e) {
+            if (currentMode !== 'pc' || cart.length === 0) return;
+
+            if (e.key === 'F4') { // Наличные
+                e.preventDefault();
+                pay('cash');
+            }
+            if (e.key === 'F5') { // Карта
+                e.preventDefault();
+                pay('card');
+            }
+        });
+    </script>
+</body>
+</html>
